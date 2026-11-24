@@ -16,6 +16,7 @@ use PublishPress\Future\Modules\Expirator\ExpirationActionsAbstract;
 use PublishPress\Future\Modules\Expirator\HooksAbstract;
 use PublishPress\Future\Modules\Settings\Models\TaxonomiesModel;
 use PublishPress\Future\Modules\Expirator\Models\CurrentUserModel;
+use PublishPress\Future\Modules\Expirator\Models\PostTypesModel;
 use PublishPress\Future\Framework\System\DateTimeHandlerInterface;
 use WP_Error;
 use WP_REST_Request;
@@ -366,7 +367,12 @@ class RestAPIController implements InitializableInterface
                                     $newStatus = 'trash';
                                 }
 
-                                if (! $currentUserModel->userCanScheduleAction((int) $post->ID, $expireType, $newStatus)) {
+                                $taxonomy = '';
+                                if (isset($value['taxonomy']) && is_string($value['taxonomy'])) {
+                                    $taxonomy = sanitize_text_field($value['taxonomy']);
+                                }
+
+                                if (! $currentUserModel->userCanScheduleAction((int) $post->ID, $expireType, $newStatus, $taxonomy)) {
                                     return $this->scheduleActionForbiddenError();
                                 }
 
@@ -374,7 +380,7 @@ class RestAPIController implements InitializableInterface
                                     'expireType' => $expireType,
                                     'newStatus' => $newStatus,
                                     'category' => array_map('sanitize_text_field', $value['terms']),
-                                    'categoryTaxonomy' => sanitize_text_field($value['taxonomy']),
+                                    'categoryTaxonomy' => $taxonomy,
                                 ];
 
                                 $modelFactory = $this->taxonomiesModelFactory;
@@ -468,11 +474,27 @@ class RestAPIController implements InitializableInterface
         $taxonomy = $request->get_param('taxonomy');
         $taxonomy = sanitize_key($taxonomy);
 
+        $emptyTerms = ['terms' => [], 'count' => 0, 'taxonomyName' => ''];
+
+        $taxonomyObject = get_taxonomy($taxonomy);
+        if (! is_object($taxonomyObject) || ! $this->taxonomyIsOnSupportedPostType($taxonomy)) {
+            return rest_ensure_response($emptyTerms);
+        }
+
+        if (
+            ! isset($taxonomyObject->cap->assign_terms)
+            || ! is_string($taxonomyObject->cap->assign_terms)
+            || $taxonomyObject->cap->assign_terms === ''
+            || ! current_user_can($taxonomyObject->cap->assign_terms)
+        ) {
+            return rest_ensure_response($emptyTerms);
+        }
+
         $terms = $this->getUnfilteredTerms($taxonomy);
 
         $response = [];
         if (is_wp_error($terms)) {
-            $response = ['terms' => [], 'count' => 0, 'taxonomyName' => ''];
+            $response = $emptyTerms;
         } else {
             $terms = array_map(function ($term) {
                 return [
@@ -482,11 +504,38 @@ class RestAPIController implements InitializableInterface
                 ];
             }, $terms);
 
-            $taxonomyName = get_taxonomy($taxonomy)->labels->name;
+            $taxonomyName = $taxonomyObject->labels->name;
             $response = ['terms' => $terms, 'count' => count($terms), 'taxonomyName' => $taxonomyName];
         }
 
         return rest_ensure_response($response);
+    }
+
+    /**
+     * Whether the taxonomy is registered on a post type Future can expire.
+     *
+     * @since 4.12.0
+     *
+     * @param string $taxonomy
+     * @return bool
+     */
+    private function taxonomyIsOnSupportedPostType(string $taxonomy): bool
+    {
+        $container = Container::getInstance();
+        $postTypesModel = new PostTypesModel($container);
+        $postTypes = $postTypesModel->getPostTypes();
+
+        foreach (array_keys($postTypes) as $postType) {
+            if (! is_string($postType) || $postType === '') {
+                continue;
+            }
+
+            if (is_object_in_taxonomy($postType, $taxonomy)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function getFutureActionData(WP_REST_Request $request)
@@ -518,14 +567,17 @@ class RestAPIController implements InitializableInterface
                 $newStatus = sanitize_key((string) $newStatusParam);
             }
 
-            if (! $this->getRequestCurrentUserModel()->userCanScheduleAction($postId, $expireType, $newStatus)) {
+            $taxonomyParam = $request->get_param('taxonomy');
+            $taxonomy = is_string($taxonomyParam) ? sanitize_key($taxonomyParam) : '';
+
+            if (! $this->getRequestCurrentUserModel()->userCanScheduleAction($postId, $expireType, $newStatus, $taxonomy)) {
                 return $this->scheduleActionForbiddenError();
             }
 
             $opts = [
                 'expireType' => $expireType,
                 'category' => array_map('absint', (array) $request->get_param('terms')),
-                'categoryTaxonomy' => sanitize_key($request->get_param('taxonomy')),
+                'categoryTaxonomy' => $taxonomy,
             ];
 
             if ($newStatus !== '') {

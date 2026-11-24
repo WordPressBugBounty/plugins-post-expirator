@@ -1,9 +1,9 @@
 <?php return array(
     'root' => array(
         'name' => '__root__',
-        'pretty_version' => '4.11.2',
-        'version' => '4.11.2.0',
-        'reference' => '877d286282053f4994525d78fa7df50a874d49c9',
+        'pretty_version' => '4.12.0',
+        'version' => '4.12.0.0',
+        'reference' => '7651c6c32affe47e08328e664a82f22726fe094a',
         'type' => 'library',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -11,9 +11,9 @@
     ),
     'versions' => array(
         '__root__' => array(
-            'pretty_version' => '4.11.2',
-            'version' => '4.11.2.0',
-            'reference' => '877d286282053f4994525d78fa7df50a874d49c9',
+            'pretty_version' => '4.12.0',
+            'version' => '4.12.0.0',
+            'reference' => '7651c6c32affe47e08328e664a82f22726fe094a',
             'type' => 'library',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
@@ -29,9 +29,9 @@
             'dev_requirement' => false,
         ),
         'publishpress/bundled-translations' => array(
-            'pretty_version' => 'v1.0.5',
-            'version' => '1.0.5.0',
-            'reference' => '81b9389084f9a5d8c0860a88271d007df9016951',
+            'pretty_version' => 'v1.0.6',
+            'version' => '1.0.6.0',
+            'reference' => '29e91e3dddcdf63fa635d3e6fa43b0a43b0ddeb6',
             'type' => 'library',
             'install_path' => __DIR__ . '/../publishpress/bundled-translations',
             'aliases' => array(),
